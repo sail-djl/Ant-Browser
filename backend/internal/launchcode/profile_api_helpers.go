@@ -29,6 +29,8 @@ func decodeProfileWriteRequest(r *http.Request) (ProfileWriteRequest, int, strin
 func normalizeProfileInput(input browser.ProfileInput) browser.ProfileInput {
 	return browser.ProfileInput{
 		ProfileName:        strings.TrimSpace(input.ProfileName),
+		Icon:               strings.TrimSpace(input.Icon),
+		Color:              strings.TrimSpace(input.Color),
 		UserDataDir:        strings.TrimSpace(input.UserDataDir),
 		CoreId:             strings.TrimSpace(input.CoreId),
 		RestoreLastSession: browser.NormalizeRestoreLastSessionMode(input.RestoreLastSession),
@@ -51,6 +53,8 @@ func profileToInput(profile *browser.Profile) browser.ProfileInput {
 	}
 	return browser.ProfileInput{
 		ProfileName:        strings.TrimSpace(profile.ProfileName),
+		Icon:               strings.TrimSpace(profile.Icon),
+		Color:              strings.TrimSpace(profile.Color),
 		UserDataDir:        strings.TrimSpace(profile.UserDataDir),
 		CoreId:             strings.TrimSpace(profile.CoreId),
 		RestoreLastSession: browser.NormalizeRestoreLastSessionMode(profile.RestoreLastSession),

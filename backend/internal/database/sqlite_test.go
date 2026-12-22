@@ -102,7 +102,7 @@ func TestMigrateRepairsCrossBranchSchemaGaps(t *testing.T) {
 	if err := db.Migrate(); err != nil {
 		t.Fatalf("Migrate returned error: %v", err)
 	}
-	for _, column := range []string{"runtime_type", "runtime_config_json", "proxy_mode", "proxy_group_name"} {
+	for _, column := range []string{"runtime_type", "runtime_config_json", "proxy_mode", "proxy_group_name", "icon", "color"} {
 		if !sqliteColumnExists(t, db.GetConn(), "browser_profiles", column) {
 			t.Fatalf("browser_profiles.%s was not repaired", column)
 		}

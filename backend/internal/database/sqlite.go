@@ -405,6 +405,14 @@ var migrations = []migration{
 			`ALTER TABLE browser_profiles ADD COLUMN proxy_bind_error TEXT NOT NULL DEFAULT ''`,
 		},
 	},
+	{
+		version: 35,
+		desc:    "实例表增加自定义图标与颜色",
+		stmts: []string{
+			`ALTER TABLE browser_profiles ADD COLUMN icon TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE browser_profiles ADD COLUMN color TEXT NOT NULL DEFAULT ''`,
+		},
+	},
 	// ── 新版本在此追加，格式：
 	// {
 	//     version: 4,

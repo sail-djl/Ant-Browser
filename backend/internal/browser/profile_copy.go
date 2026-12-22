@@ -100,6 +100,8 @@ func (m *Manager) copyProfile(profileId string, newName string, fingerprintResol
 	profile := &Profile{
 		ProfileId:          newId,
 		ProfileName:        profileName,
+		Icon:               src.Icon,
+		Color:              src.Color,
 		UserDataDir:        newId,
 		CoreId:             normalizeProfileCoreID(src.CoreId),
 		RestoreLastSession: NormalizeRestoreLastSessionMode(src.RestoreLastSession),

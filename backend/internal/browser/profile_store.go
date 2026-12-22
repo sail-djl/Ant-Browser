@@ -70,6 +70,8 @@ func (m *Manager) loadProfiles() {
 		m.Profiles[profileId] = &Profile{
 			ProfileId:          profileId,
 			ProfileName:        item.ProfileName,
+			Icon:               item.Icon,
+			Color:              item.Color,
 			UserDataDir:        item.UserDataDir,
 			CoreId:             normalizeProfileCoreID(item.CoreId),
 			RestoreLastSession: NormalizeRestoreLastSessionMode(item.RestoreLastSession),
@@ -119,6 +121,8 @@ func (m *Manager) SaveProfiles() error {
 		profiles = append(profiles, ProfileConfig{
 			ProfileId:          profile.ProfileId,
 			ProfileName:        profile.ProfileName,
+			Icon:               profile.Icon,
+			Color:              profile.Color,
 			UserDataDir:        profile.UserDataDir,
 			CoreId:             normalizeProfileCoreID(profile.CoreId),
 			RestoreLastSession: NormalizeRestoreLastSessionMode(profile.RestoreLastSession),

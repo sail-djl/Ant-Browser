@@ -40,6 +40,8 @@ func (m *Manager) Create(input ProfileInput) (*Profile, error) {
 	profile := &Profile{
 		ProfileId:          profileId,
 		ProfileName:        input.ProfileName,
+		Icon:               strings.TrimSpace(input.Icon),
+		Color:              strings.TrimSpace(input.Color),
 		UserDataDir:        userDataDir,
 		CoreId:             coreId,
 		RestoreLastSession: NormalizeRestoreLastSessionMode(input.RestoreLastSession),

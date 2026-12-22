@@ -1,6 +1,8 @@
 ﻿export interface BrowserProfile {
   profileId: string
   profileName: string
+  icon?: string
+  color?: string
   userDataDir: string
   coreId: string
   restoreLastSession?: '' | 'enabled' | 'disabled' | string
@@ -37,6 +39,8 @@
 
 export interface BrowserProfileInput {
   profileName: string
+  icon?: string
+  color?: string
   userDataDir: string
   coreId: string
   restoreLastSession?: '' | 'enabled' | 'disabled' | string

@@ -26,6 +26,8 @@ func (m *Manager) Update(profileId string, input ProfileInput) (*Profile, error)
 	}
 
 	profile.ProfileName = input.ProfileName
+	profile.Icon = strings.TrimSpace(input.Icon)
+	profile.Color = strings.TrimSpace(input.Color)
 	profile.UserDataDir = input.UserDataDir
 	profile.CoreId = normalizeProfileCoreID(input.CoreId)
 	profile.RestoreLastSession = NormalizeRestoreLastSessionMode(input.RestoreLastSession)

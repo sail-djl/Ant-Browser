@@ -388,6 +388,8 @@ type BrowserEnvironment struct {
 type BrowserProfileConfig struct {
 	ProfileId          string   `yaml:"profile_id" json:"profileId"`
 	ProfileName        string   `yaml:"profile_name" json:"profileName"`
+	Icon               string   `yaml:"icon,omitempty" json:"icon,omitempty"`
+	Color              string   `yaml:"color,omitempty" json:"color,omitempty"`
 	UserDataDir        string   `yaml:"user_data_dir" json:"userDataDir"`
 	CoreId             string   `yaml:"core_id" json:"coreId"`
 	RestoreLastSession string   `yaml:"restore_last_session,omitempty" json:"restoreLastSession,omitempty"`

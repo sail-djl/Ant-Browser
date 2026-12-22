@@ -244,6 +244,8 @@ export async function createBrowserProfile(input: BrowserProfileInput): Promise<
   const profile: BrowserProfile = {
     profileId: `mock-${Date.now()}`,
     ...input,
+    icon: input.icon || '',
+    color: input.color || '',
     keywords: input.keywords || [],
     running: false,
     debugPort: 0,

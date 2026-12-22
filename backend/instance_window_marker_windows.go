@@ -5,9 +5,10 @@ package backend
 
 import (
 	"bytes"
-	_ "embed"
+	"embed"
 	"image/png"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -67,6 +68,9 @@ const (
 	profileWindowMarkerFallbackFrameColor uint32 = 0xFF0F172A
 	profileWindowMarkerFallbackLineColor  uint32 = 0xFFCBD5E1
 	profileWindowMarkerFallbackDotColor   uint32 = 0xFFD1FAE5
+
+	// 实例自定义图标：未配置颜色时的默认底色（与管理端 InstanceAvatar 默认主题色一致）
+	profileWindowMarkerDefaultInstanceColor uint32 = 0xFF3B82F6
 )
 
 var (
@@ -109,6 +113,9 @@ var procRedrawWindowMarker = user32WindowMarker.NewProc(`RedrawWindow`)
 
 //go:embed instance_window_marker_logo.png
 var profileWindowMarkerLogoPNG []byte
+
+//go:embed window_icons/*.png
+var profileWindowMarkerIconFS embed.FS
 
 var (
 	clsidTaskbarListWindowMarker    = windows.GUID{Data1: 0x56FDF344, Data2: 0xFD6D, Data3: 0x11D0, Data4: [8]byte{0x95, 0x8A, 0x00, 0x60, 0x97, 0xC9, 0xA0, 0x90}}
@@ -233,6 +240,7 @@ func runProfileWindowMarker(app *App, marker *profileWindowMarker) {
 			if !isProfileWindowMarkerWindowProcess(hwnd, state.processID) {
 				destroyProfileWindowMarkerDecoratedIcons(&state)
 				destroyProfileWindowMarkerChromeIcons(&state)
+				destroyProfileWindowMarkerCustomIcons(&state)
 				continue
 			}
 			clearProfileWindowMarkerTitle(hwnd)
@@ -247,6 +255,7 @@ func runProfileWindowMarker(app *App, marker *profileWindowMarker) {
 			if state.processID > 0 && !isProfileWindowMarkerWindowProcess(window.hwnd, state.processID) {
 				destroyProfileWindowMarkerDecoratedIcons(&state)
 				destroyProfileWindowMarkerChromeIcons(&state)
+				destroyProfileWindowMarkerCustomIcons(&state)
 				continue
 			}
 			clearProfileWindowMarkerTitle(window.hwnd)
@@ -463,6 +472,7 @@ func applyProfileWindowMarker(marker *profileWindowMarker, window profileWindowM
 		if previousState, exists := marker.windowState(window.hwnd); exists && previousState.processID > 0 && window.processID > 0 && previousState.processID != window.processID {
 			destroyProfileWindowMarkerDecoratedIcons(&previousState)
 			destroyProfileWindowMarkerChromeIcons(&previousState)
+			destroyProfileWindowMarkerCustomIcons(&previousState)
 		}
 		marker.rememberWindow(window.hwnd, window.processID)
 	}
@@ -477,7 +487,24 @@ func applyProfileWindowMarker(marker *profileWindowMarker, window profileWindowM
 		state, _ = marker.windowState(window.hwnd)
 	}
 	captureProfileWindowMarkerOriginalIcons(window.hwnd, &state, 0)
-	iconChanged := applyProfileWindowMarkerChromeIcon(window.hwnd, target.chromeBinaryPath, &state)
+	iconChanged := false
+	if target.hasCustomIcon() {
+		// 实例配置了自定义图标/颜色：窗口与任务栏主图标按实例外观渲染（替代内核图标）
+		if applyProfileWindowMarkerCustomIcon(window.hwnd, iconBig, profileWindowMarkerInstanceIconWidth, profileWindowMarkerInstanceIconHeight, target, &state) {
+			iconChanged = true
+		}
+		if applyProfileWindowMarkerCustomIcon(window.hwnd, iconSmall, profileWindowMarkerSmallIconWidth, profileWindowMarkerSmallIconHeight, target, &state) {
+			iconChanged = true
+		}
+	} else {
+		if state.customIconApplied {
+			destroyProfileWindowMarkerCustomIcons(&state)
+			iconChanged = true
+		}
+		if applyProfileWindowMarkerChromeIcon(window.hwnd, target.chromeBinaryPath, &state) {
+			iconChanged = true
+		}
+	}
 	applyProfileWindowMarkerTaskbarOverlay(window.hwnd, markerCode, &state)
 	if iconChanged {
 		refreshProfileWindowMarkerIcon(window.hwnd)
@@ -524,6 +551,85 @@ func applyProfileWindowMarkerChromeIcon(hwnd uintptr, chromeBinaryPath string, s
 	}
 	state.chromeIconApplied = true
 	return iconChanged
+}
+
+// applyProfileWindowMarkerCustomIcon 把实例自定义图标（颜色底 + 内置图标/名称首字母）设置到窗口图标位。
+// 配置变更（icon/color 不同）时销毁旧图标重建，保证运行中改配置能同步到任务栏。
+func applyProfileWindowMarkerCustomIcon(hwnd uintptr, iconType uintptr, width, height int, target profileWindowMarkerTarget, state *profileWindowMarkerWindowState) bool {
+	if hwnd == 0 || state == nil {
+		return false
+	}
+	key := strings.ToLower(strings.TrimSpace(target.iconKey))
+	color := strings.TrimSpace(target.color)
+	icon := &state.customBigIcon
+	applied := &state.customBigIconApplied
+	snapshotKey := &state.customBigIconKey
+	snapshotColor := &state.customBigIconColor
+	if iconType == iconSmall {
+		icon = &state.customSmallIcon
+		applied = &state.customSmallIconApplied
+		snapshotKey = &state.customSmallIconKey
+		snapshotColor = &state.customSmallIconColor
+	}
+	// 配置变更：旧句柄转入退役位（上一代退役句柄此时窗口已不再引用，可安全销毁），
+	// 新图标设置成功后窗口仍可能短暂引用旧句柄，因此不做即时 DestroyIcon。
+	if *applied && (*snapshotKey != key || *snapshotColor != color) {
+		if iconType == iconSmall {
+			if state.retiredSmallIcon != 0 {
+				procDestroyIconMarker.Call(state.retiredSmallIcon)
+			}
+			state.retiredSmallIcon = *icon
+		} else {
+			if state.retiredBigIcon != 0 {
+				procDestroyIconMarker.Call(state.retiredBigIcon)
+			}
+			state.retiredBigIcon = *icon
+		}
+		*icon = 0
+		*applied = false
+	}
+	if *icon == 0 {
+		createdIcon, _ := createProfileWindowMarkerCustomInstanceIcon(width, height, key, color, target.profileName)
+		if createdIcon == 0 {
+			return false
+		}
+		*icon = createdIcon
+	}
+	if !(*applied && isProfileWindowMarkerIcon(hwnd, iconType, *icon)) {
+		if !setProfileWindowMarkerIcon(hwnd, iconType, *icon) {
+			return false
+		}
+		*applied = true
+	}
+	*snapshotKey = key
+	*snapshotColor = color
+	state.customIconApplied = state.customBigIcon != 0 || state.customSmallIcon != 0
+	return true
+}
+
+// destroyProfileWindowMarkerCustomIcons 释放实例自定义图标句柄并清空配置快照。
+func destroyProfileWindowMarkerCustomIcons(state *profileWindowMarkerWindowState) {
+	if state == nil {
+		return
+	}
+	for _, icon := range []*uintptr{
+		&state.customBigIcon,
+		&state.customSmallIcon,
+		&state.retiredBigIcon,
+		&state.retiredSmallIcon,
+	} {
+		if *icon != 0 {
+			procDestroyIconMarker.Call(*icon)
+			*icon = 0
+		}
+	}
+	state.customBigIconApplied = false
+	state.customSmallIconApplied = false
+	state.customIconApplied = false
+	state.customBigIconKey = ""
+	state.customBigIconColor = ""
+	state.customSmallIconKey = ""
+	state.customSmallIconColor = ""
 }
 
 func applyProfileWindowMarkerAppUserModelID(hwnd uintptr, profileID, markerCode string, state *profileWindowMarkerWindowState) bool {
@@ -769,6 +875,7 @@ func clearProfileWindowMarker(hwnd uintptr, state profileWindowMarkerWindowState
 	if hwnd == 0 {
 		destroyProfileWindowMarkerDecoratedIcons(&state)
 		destroyProfileWindowMarkerChromeIcons(&state)
+		destroyProfileWindowMarkerCustomIcons(&state)
 		return
 	}
 	iconChanged := false
@@ -785,6 +892,16 @@ func clearProfileWindowMarker(hwnd uintptr, state profileWindowMarkerWindowState
 	}
 	if clearProfileWindowMarkerChromeIcon(hwnd, &state) {
 		iconChanged = true
+	}
+	if state.customBigIconApplied && isProfileWindowMarkerIcon(hwnd, iconBig, state.customBigIcon) {
+		if setProfileWindowMarkerIcon(hwnd, iconBig, profileWindowMarkerRestoreIcon(&state, iconBig)) {
+			iconChanged = true
+		}
+	}
+	if state.customSmallIconApplied && isProfileWindowMarkerIcon(hwnd, iconSmall, state.customSmallIcon) {
+		if setProfileWindowMarkerIcon(hwnd, iconSmall, profileWindowMarkerRestoreIcon(&state, iconSmall)) {
+			iconChanged = true
+		}
 	}
 	if state.decoratedBigIconApplied && isProfileWindowMarkerIcon(hwnd, iconBig, state.decoratedBigIcon) {
 		if setProfileWindowMarkerIcon(hwnd, iconBig, profileWindowMarkerRestoreIcon(&state, iconBig)) {
@@ -811,6 +928,7 @@ func clearProfileWindowMarker(hwnd uintptr, state profileWindowMarkerWindowState
 	}
 	destroyProfileWindowMarkerDecoratedIcons(&state)
 	destroyProfileWindowMarkerChromeIcons(&state)
+	destroyProfileWindowMarkerCustomIcons(&state)
 }
 
 func clearProfileWindowMarkerTitle(hwnd uintptr) {
@@ -1172,6 +1290,129 @@ func createProfileWindowMarkerFallbackIcon(markerCode string) (uintptr, error) {
 		profileWindowMarkerFallbackIconHeight,
 		func(pixels []uint32) { drawProfileWindowMarkerFallbackIcon(pixels, markerCode) },
 	)
+}
+
+// createProfileWindowMarkerCustomInstanceIcon 生成实例自定义窗口图标：实例颜色圆角底 + 内置图标（缺省名称首字母）。
+func createProfileWindowMarkerCustomInstanceIcon(width, height int, iconKey, colorValue, profileName string) (uintptr, error) {
+	return createProfileWindowMarkerIcon(width, height, func(pixels []uint32) {
+		drawProfileWindowMarkerCustomInstanceIcon(pixels, width, height, iconKey, colorValue, profileName)
+	})
+}
+
+// drawProfileWindowMarkerCustomInstanceIcon 绘制实例外观图标（与管理端 InstanceAvatar 同一套图标与颜色）。
+func drawProfileWindowMarkerCustomInstanceIcon(pixels []uint32, width, height int, iconKey, colorValue, profileName string) {
+	if width <= 0 || height <= 0 || len(pixels) < width*height {
+		return
+	}
+	background := parseProfileWindowMarkerInstanceColor(colorValue)
+	radius := minProfileWindowMarkerInt(width, height) / 6
+	fillProfileWindowMarkerRoundedRectOnCanvas(pixels, width, height, 0, 0, width-1, height-1, radius, background)
+
+	glyph := profileWindowMarkerGlyphPNG(iconKey)
+	if len(glyph) > 0 && blitProfileWindowMarkerGlyphPNG(pixels, width, height, glyph) {
+		return
+	}
+	drawProfileWindowMarkerInitialGlyph(pixels, width, height, profileName)
+}
+
+// parseProfileWindowMarkerInstanceColor 解析实例颜色 #RRGGBB（容忍带/不带 #、#RGB），失败回退默认主题色。
+func parseProfileWindowMarkerInstanceColor(value string) uint32 {
+	hex := strings.ToLower(strings.TrimSpace(value))
+	hex = strings.TrimPrefix(hex, "#")
+	if len(hex) == 3 {
+		hex = string([]byte{hex[0], hex[0], hex[1], hex[1], hex[2], hex[2]})
+	}
+	if len(hex) == 6 {
+		if parsed, err := strconv.ParseUint(hex, 16, 32); err == nil {
+			return 0xFF000000 | uint32(parsed)
+		}
+	}
+	return profileWindowMarkerDefaultInstanceColor
+}
+
+// profileWindowMarkerGlyphPNG 取内置图标 PNG（key 与前端 profileVisual.ts 一致）。
+func profileWindowMarkerGlyphPNG(iconKey string) []byte {
+	key := strings.ToLower(strings.TrimSpace(iconKey))
+	if key == "" {
+		return nil
+	}
+	data, err := profileWindowMarkerIconFS.ReadFile("window_icons/" + key + ".png")
+	if err != nil {
+		return nil
+	}
+	return data
+}
+
+// blitProfileWindowMarkerGlyphPNG 把白色字形 PNG 最近邻缩放并按 alpha 混合到画布中心（70% 尺寸）。
+func blitProfileWindowMarkerGlyphPNG(pixels []uint32, width, height int, data []byte) bool {
+	glyph, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return false
+	}
+	bounds := glyph.Bounds()
+	if bounds.Dx() <= 0 || bounds.Dy() <= 0 {
+		return false
+	}
+	target := minProfileWindowMarkerInt(width, height) * 7 / 10
+	if target < 4 {
+		return false
+	}
+	offsetX := (width - target) / 2
+	offsetY := (height - target) / 2
+	for pixelY := 0; pixelY < target; pixelY++ {
+		sourceY := bounds.Min.Y + pixelY*bounds.Dy()/target
+		for pixelX := 0; pixelX < target; pixelX++ {
+			sourceX := bounds.Min.X + pixelX*bounds.Dx()/target
+			_, _, _, alpha := glyph.At(sourceX, sourceY).RGBA()
+			alpha8 := uint32(alpha >> 8)
+			if alpha8 == 0 {
+				continue
+			}
+			canvasX := offsetX + pixelX
+			canvasY := offsetY + pixelY
+			if canvasX < 0 || canvasX >= width || canvasY < 0 || canvasY >= height {
+				continue
+			}
+			destination := pixels[canvasY*width+canvasX]
+			inverse := 255 - alpha8
+			red := (255*alpha8 + ((destination>>16)&0xFF)*inverse) / 255
+			green := (255*alpha8 + ((destination>>8)&0xFF)*inverse) / 255
+			blue := (255*alpha8 + (destination&0xFF)*inverse) / 255
+			pixels[canvasY*width+canvasX] = 0xFF000000 | red<<16 | green<<8 | blue
+		}
+	}
+	return true
+}
+
+// drawProfileWindowMarkerInitialGlyph 无内置图标时用名称首字母（白字）兜底。
+func drawProfileWindowMarkerInitialGlyph(pixels []uint32, width, height int, profileName string) {
+	initial := profileWindowMarkerInitialGlyph(profileName)
+	centerX := width / 2
+	centerY := height / 2
+	innerRadius := minProfileWindowMarkerInt(width, height) * 2 / 5
+	if renderProfileWindowMarkerTextGlyph(pixels, width, height, initial, centerX, centerY, innerRadius, 0xFFFFFFFF) {
+		return
+	}
+	glyphScale := minProfileWindowMarkerInt(width, height) / 16
+	if glyphScale < 1 {
+		glyphScale = 1
+	}
+	drawProfileWindowMarkerGlyphOnCanvas(
+		pixels, width, height, initial,
+		centerX-5*glyphScale/2, centerY-7*glyphScale/2,
+		glyphScale, 0xFFFFFFFF,
+	)
+}
+
+// profileWindowMarkerInitialGlyph 取名称里首个字母/数字（大写），无则回退 A。
+func profileWindowMarkerInitialGlyph(profileName string) string {
+	upper := strings.ToUpper(strings.TrimSpace(profileName))
+	for _, char := range upper {
+		if (char >= 'A' && char <= 'Z') || (char >= '0' && char <= '9') {
+			return string(char)
+		}
+	}
+	return "A"
 }
 
 func createProfileWindowMarkerIcon(width, height int, draw func([]uint32)) (uintptr, error) {

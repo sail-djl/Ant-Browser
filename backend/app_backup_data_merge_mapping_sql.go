@@ -35,6 +35,7 @@ func backupBuildMappedProfileMergeSQL(tx *sql.Tx) (string, error) {
 		{name: "launch_args", fallback: "'[]'"}, {name: "tags", fallback: "'[]'"}, {name: "keywords", fallback: "'[]'"},
 		{name: "group_id", fallback: "''"}, {name: "created_at", fallback: "CURRENT_TIMESTAMP"}, {name: "updated_at", fallback: "CURRENT_TIMESTAMP"},
 		{name: "restore_last_session", fallback: "''"}, {name: "deleted_at", fallback: "''"},
+		{name: "icon", fallback: "''"}, {name: "color", fallback: "''"},
 	}, map[string]string{
 		"profile_id": backupImportProfileMapTable, "core_id": backupImportCoreMapTable,
 		"proxy_id": backupImportProxyMapTable, "group_id": backupImportGroupMapTable,

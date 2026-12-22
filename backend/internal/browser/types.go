@@ -13,6 +13,8 @@ import (
 type Profile struct {
 	ProfileId          string   `json:"profileId"`
 	ProfileName        string   `json:"profileName"`
+	Icon               string   `json:"icon"`  // 自定义图标 key（内置图标集），空表示使用默认首字母头像
+	Color              string   `json:"color"` // 自定义颜色（hex，如 #3b82f6），空表示使用默认主题色
 	UserDataDir        string   `json:"userDataDir"`
 	CoreId             string   `json:"coreId"`
 	RestoreLastSession string   `json:"restoreLastSession"`
@@ -50,6 +52,8 @@ type Profile struct {
 // ProfileInput 创建/更新配置文件的输入
 type ProfileInput struct {
 	ProfileName        string   `json:"profileName"`
+	Icon               string   `json:"icon"`
+	Color              string   `json:"color"`
 	UserDataDir        string   `json:"userDataDir"`
 	CoreId             string   `json:"coreId"`
 	RestoreLastSession string   `json:"restoreLastSession"`

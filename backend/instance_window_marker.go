@@ -37,7 +37,18 @@ type profileWindowMarkerWindowState struct {
 	appUserModelIDApplied       bool
 	relaunchIconResource        string
 	relaunchIconResourceApplied bool
-	processID                   uint32
+	customIconApplied          bool // 实例自定义图标是否已接管窗口图标位
+	customBigIcon              uintptr
+	customSmallIcon            uintptr
+	customBigIconApplied       bool
+	customSmallIconApplied     bool
+	customBigIconKey           string // 各图标位的配置快照（用于检测运行中配置变更）
+	customBigIconColor         string
+	customSmallIconKey         string
+	customSmallIconColor       string
+	retiredBigIcon             uintptr // 上一代旧句柄：延迟到下一次变更或清理时销毁
+	retiredSmallIcon           uintptr
+	processID                  uint32
 }
 
 func (state *profileWindowMarkerWindowState) taskbarOverlayNeedsReapply() bool {
@@ -61,11 +72,18 @@ type profileWindowMarker struct {
 type profileWindowMarkerTarget struct {
 	profileID        string
 	profileName      string
+	iconKey          string // 实例自定义图标 key（内置图标集，空=名称首字母）
+	color            string // 实例自定义颜色 #RRGGBB，空=默认主题色
 	pid              int
 	debugPort        int
 	userDataDir      string
 	chromeBinaryPath string
 	iconResourcePath string
+}
+
+// hasCustomIcon 表示实例配置了自定义图标或颜色，任务栏窗口图标按实例外观渲染。
+func (target profileWindowMarkerTarget) hasCustomIcon() bool {
+	return strings.TrimSpace(target.iconKey) != "" || strings.TrimSpace(target.color) != ""
 }
 
 func nextProfileWindowMarkerCode(used map[string]struct{}) string {
@@ -244,6 +262,8 @@ func (a *App) currentProfileWindowMarkerTarget(profileID string) (profileWindowM
 	return profileWindowMarkerTarget{
 		profileID:        profileSnapshot.ProfileId,
 		profileName:      profileSnapshot.ProfileName,
+		iconKey:          strings.TrimSpace(profileSnapshot.Icon),
+		color:            strings.TrimSpace(profileSnapshot.Color),
 		pid:              profileSnapshot.Pid,
 		debugPort:        profileSnapshot.DebugPort,
 		userDataDir:      userDataDir,

@@ -16,6 +16,8 @@ import {
 } from '../api'
 import { CookieManagerCard } from '../components/CookieManagerCard'
 import { SnapshotTab } from '../components/SnapshotTab'
+import { InstanceAvatar } from '../components/InstanceAvatar'
+import { getProfileIconLabel } from '../utils/profileVisual'
 import { resolveActionErrorMessage, resolveActionFeedback } from '../utils/actionErrors'
 import { warmupProfileProxyBeforeStart } from '../utils/proxyWarmup'
 
@@ -210,9 +212,12 @@ export function BrowserDetailPage() {
       {/* 页头 */}
       <Card padding="none" className="shadow-[var(--shadow-sm)]">
         <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <h1 className="text-xl font-semibold text-[var(--color-text-primary)]">实例详情</h1>
-            <p className="mt-1 truncate text-sm text-[var(--color-text-muted)]">{profile.profileName}</p>
+          <div className="flex min-w-0 items-center gap-3">
+            <InstanceAvatar name={profile.profileName} icon={profile.icon} color={profile.color} size="lg" />
+            <div className="min-w-0">
+              <h1 className="text-xl font-semibold text-[var(--color-text-primary)]">实例详情</h1>
+              <p className="mt-1 truncate text-sm text-[var(--color-text-muted)]">{profile.profileName}</p>
+            </div>
           </div>
           <div className="flex flex-wrap gap-2 sm:justify-end">
             <Link to={`/browser/edit/${profile.profileId}`}>
@@ -301,6 +306,13 @@ export function BrowserDetailPage() {
                 <div className="flex justify-between">
                   <span>标签</span>
                   <span>{profile.tags?.join(', ') || '-'}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span>图标与颜色</span>
+                  <span className="flex items-center gap-2">
+                    <InstanceAvatar name={profile.profileName} icon={profile.icon} color={profile.color} size="sm" />
+                    <span>{getProfileIconLabel(profile.icon)} / {profile.color || '默认'}</span>
+                  </span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span>快捷码</span>

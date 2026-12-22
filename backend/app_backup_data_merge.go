@@ -674,6 +674,8 @@ func backupBuildProfileMergeSQL(tx *sql.Tx) (string, error) {
 			{name: "updated_at", fallback: "CURRENT_TIMESTAMP"},
 			{name: "restore_last_session", fallback: "''"},
 			{name: "deleted_at", fallback: "''"},
+			{name: "icon", fallback: "''"},
+			{name: "color", fallback: "''"},
 		},
 		`NOT EXISTS (
   SELECT 1 FROM browser_profiles t

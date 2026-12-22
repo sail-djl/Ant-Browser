@@ -8,6 +8,7 @@ import { FingerprintPanel } from '../components/FingerprintPanel'
 import { applyLocaleToFingerprintArgs, validateFingerprintArgs, withAdaptiveDefaultWindowSize } from '../utils/fingerprintSerializer'
 import { TagInput } from '../components/TagInput'
 import { GroupSelector } from '../components/GroupSelector'
+import { IconColorPicker } from '../components/IconColorPicker'
 import { ProxyPickerModal } from '../components/ProxyPickerModal'
 import { BrowserEditSelect, type BrowserEditSelectOption } from '../components/BrowserEditSelect'
 
@@ -430,6 +431,8 @@ export function BrowserEditPage() {
   const isCreate = id === 'new'
   const [formData, setFormData] = useState<BrowserProfileEditForm>({
     profileName: '',
+    icon: '',
+    color: '',
     userDataDir: '',
     coreId: '',
     restoreLastSession: '',
@@ -513,6 +516,8 @@ export function BrowserEditPage() {
       setProxyMode(resolvedProxy.mode)
       setFormData({
         profileName: current.profileName,
+        icon: current.icon || '',
+        color: current.color || '',
         userDataDir: current.userDataDir,
         coreId: normalizedCoreId,
         restoreLastSession: current.restoreLastSession || '',
@@ -608,6 +613,8 @@ export function BrowserEditPage() {
 
     const payload: BrowserProfileInput = {
       profileName: formData.profileName,
+      icon: (formData.icon || '').trim(),
+      color: (formData.color || '').trim(),
       userDataDir: formData.userDataDir,
       coreId: formData.coreId,
       restoreLastSession: formData.restoreLastSession || '',
@@ -789,6 +796,17 @@ export function BrowserEditPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormItem label="配置名称" required>
             <Input value={formData.profileName} onChange={e => handleChange('profileName', e.target.value)} placeholder="请输入配置名称" />
+          </FormItem>
+          <FormItem label="图标与颜色">
+            <IconColorPicker
+              name={formData.profileName}
+              icon={formData.icon || ''}
+              color={formData.color || ''}
+              onChange={({ icon, color }) => {
+                handleChange('icon', icon)
+                handleChange('color', color)
+              }}
+            />
           </FormItem>
           <FormItem label="用户数据目录（留空自动生成）">
             <div className="flex gap-2">

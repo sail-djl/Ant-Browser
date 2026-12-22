@@ -340,6 +340,110 @@ func isProfileWindowMarkerWhiteLogoPixel(pixel uint32) bool {
 	return red >= 230 && green >= 230 && blue >= 230
 }
 
+func TestProfileWindowMarkerCustomInstanceIconDrawsColorAndGlyph(t *testing.T) {
+	const size = profileWindowMarkerInstanceIconWidth
+	pixels := make([]uint32, size*size)
+	drawProfileWindowMarkerCustomInstanceIcon(pixels, size, size, "globe", "#ef4444", "测试实例")
+
+	// 顶部中心应为实例颜色（圆角矩形内部）
+	topCenter := pixels[2*size+size/2]
+	if topCenter != 0xFFEF4444 {
+		t.Fatalf("background pixel = %#08x, want 0xFFEF4444", topCenter)
+	}
+	// 左上角保持透明（圆角裁切）
+	if pixels[0] != 0 {
+		t.Fatalf("corner pixel = %#08x, want transparent", pixels[0])
+	}
+	// 中心区域应有白色图标字形
+	whitePixels := 0
+	for pixelY := size / 4; pixelY < size*3/4; pixelY++ {
+		for pixelX := size / 4; pixelX < size*3/4; pixelX++ {
+			if isProfileWindowMarkerWhiteLogoPixel(pixels[pixelY*size+pixelX]) {
+				whitePixels++
+			}
+		}
+	}
+	if whitePixels == 0 {
+		t.Fatal("custom instance icon lost its white glyph")
+	}
+}
+
+func TestProfileWindowMarkerCustomInstanceIconFallsBackToInitial(t *testing.T) {
+	const size = profileWindowMarkerInstanceIconWidth
+	pixels := make([]uint32, size*size)
+	drawProfileWindowMarkerCustomInstanceIcon(pixels, size, size, "", "", "order_7")
+
+	whitePixels := 0
+	for pixelY := size / 4; pixelY < size*3/4; pixelY++ {
+		for pixelX := size / 4; pixelX < size*3/4; pixelX++ {
+			if isProfileWindowMarkerWhiteLogoPixel(pixels[pixelY*size+pixelX]) {
+				whitePixels++
+			}
+		}
+	}
+	if whitePixels == 0 {
+		t.Fatal("initial glyph fallback was not drawn")
+	}
+	// 未配置颜色时回退默认主题色
+	if pixels[2*size+size/2] != profileWindowMarkerDefaultInstanceColor {
+		t.Fatalf("default background = %#08x, want %#08x", pixels[2*size+size/2], profileWindowMarkerDefaultInstanceColor)
+	}
+}
+
+func TestParseProfileWindowMarkerInstanceColor(t *testing.T) {
+	cases := map[string]uint32{
+		"#EF4444": 0xFFEF4444,
+		"3b82f6":  0xFF3B82F6,
+		"#abc":    0xFFAABBCC,
+		"":        profileWindowMarkerDefaultInstanceColor,
+		"xyz":     profileWindowMarkerDefaultInstanceColor,
+		"#12":     profileWindowMarkerDefaultInstanceColor,
+	}
+	for input, expected := range cases {
+		if got := parseProfileWindowMarkerInstanceColor(input); got != expected {
+			t.Fatalf("parse(%q) = %#08x, want %#08x", input, got, expected)
+		}
+	}
+}
+
+func TestProfileWindowMarkerGlyphPNGCoversBuiltInIcons(t *testing.T) {
+	for _, key := range []string{"globe", "rocket", "layers", "chat"} {
+		if len(profileWindowMarkerGlyphPNG(key)) == 0 {
+			t.Fatalf("built-in icon %q png missing", key)
+		}
+	}
+	if profileWindowMarkerGlyphPNG("not-exist") != nil {
+		t.Fatal("unknown icon key must return nil")
+	}
+	if profileWindowMarkerGlyphPNG("") != nil {
+		t.Fatal("empty icon key must return nil")
+	}
+}
+
+func TestProfileWindowMarkerCustomIconChangeRetiresOldHandle(t *testing.T) {
+	state := profileWindowMarkerWindowState{
+		customBigIcon:        101,
+		customBigIconApplied: true,
+		customBigIconKey:     "globe",
+		customBigIconColor:   "#ef4444",
+		customIconApplied:    true,
+	}
+
+	// 无效窗口句柄：真正创建新图标但设置失败，配置变更应先退役旧句柄
+	applyProfileWindowMarkerCustomIcon(0xDEAD, iconBig, 64, 64, profileWindowMarkerTarget{iconKey: "rocket", color: "#0000ff"}, &state)
+	if state.retiredBigIcon != 101 {
+		t.Fatalf("retired big icon = %d, want 101", state.retiredBigIcon)
+	}
+	if state.customBigIconApplied {
+		t.Fatalf("set must not be marked applied on invalid window: %#v", state)
+	}
+
+	destroyProfileWindowMarkerCustomIcons(&state)
+	if state.retiredBigIcon != 0 || state.customBigIcon != 0 || state.customIconApplied {
+		t.Fatalf("destroy must clear retired handles: %#v", state)
+	}
+}
+
 func isProfileWindowMarkerGlyphInkPixel(pixel uint32) bool {
 	alpha, red, green, blue := splitProfileWindowMarkerARGB(pixel)
 	return alpha >= 200 && red <= 96 && green <= 96 && blue <= 96

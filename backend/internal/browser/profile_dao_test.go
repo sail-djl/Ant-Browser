@@ -59,6 +59,56 @@ func TestSQLiteProfileDAOPersistsMemoryLimitMB(t *testing.T) {
 	}
 }
 
+func TestSQLiteProfileDAOPersistsIconAndColor(t *testing.T) {
+	db, err := database.NewDB(filepath.Join(t.TempDir(), "profiles-icon-color.db"))
+	if err != nil {
+		t.Fatalf("NewDB returned error: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	if err := db.Migrate(); err != nil {
+		t.Fatalf("Migrate returned error: %v", err)
+	}
+
+	dao := NewSQLiteProfileDAO(db.GetConn())
+	profile := &Profile{
+		ProfileId:       "profile-icon-color",
+		ProfileName:     "icon color",
+		Icon:            " rocket ",
+		Color:           " #3B82F6 ",
+		FingerprintArgs: []string{},
+		LaunchArgs:      []string{},
+		Tags:            []string{},
+		Keywords:        []string{},
+		CreatedAt:       "2026-12-22T00:00:00Z",
+		UpdatedAt:       "2026-12-22T00:00:00Z",
+	}
+
+	if err := dao.Upsert(profile); err != nil {
+		t.Fatalf("Upsert returned error: %v", err)
+	}
+
+	stored, err := dao.GetById(profile.ProfileId)
+	if err != nil {
+		t.Fatalf("GetById returned error: %v", err)
+	}
+	if stored.Icon != "rocket" || stored.Color != "#3B82F6" {
+		t.Fatalf("icon/color = (%q, %q), want (%q, %q)", stored.Icon, stored.Color, "rocket", "#3B82F6")
+	}
+
+	stored.Color = "#ef4444"
+	if err := dao.Upsert(stored); err != nil {
+		t.Fatalf("Upsert (update) returned error: %v", err)
+	}
+	updated, err := dao.GetById(profile.ProfileId)
+	if err != nil {
+		t.Fatalf("GetById after update returned error: %v", err)
+	}
+	if updated.Color != "#ef4444" {
+		t.Fatalf("updated color = %q, want %q", updated.Color, "#ef4444")
+	}
+}
+
 func TestSQLiteProfileDAOUpsertManyPersistsAllRecords(t *testing.T) {
 	db, err := database.NewDB(filepath.Join(t.TempDir(), "profiles-batch.db"))
 	if err != nil {

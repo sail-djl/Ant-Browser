@@ -191,6 +191,8 @@ func (a *App) migrateToSQLite() error {
 				p := &browser.Profile{
 					ProfileId:          pc.ProfileId,
 					ProfileName:        pc.ProfileName,
+					Icon:               pc.Icon,
+					Color:              pc.Color,
 					UserDataDir:        pc.UserDataDir,
 					CoreId:             coreId,
 					FingerprintArgs:    pc.FingerprintArgs,

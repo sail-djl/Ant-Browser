@@ -15,6 +15,7 @@ import { ensureProxySpeedListener, recordProxySpeedResult, testProxySpeedOnce } 
 import { EventsOn } from '../../../wailsjs/runtime/runtime'
 import type { BrowserViewMode } from './BrowserListLayout'
 import { KeywordInlineRow, LaunchCodeCell } from './BrowserListWidgets'
+import { InstanceAvatar } from './InstanceAvatar'
 
 type ProfileStatusVariant = 'default' | 'success' | 'error' | 'warning' | 'info'
 
@@ -509,6 +510,7 @@ function BrowserProfileCard({
               checked={isSelected}
               onChange={() => onToggleSelect(profile.profileId)}
             />
+            <InstanceAvatar name={profile.profileName} icon={profile.icon} color={profile.color} size="md" />
             <Link className="text-[var(--color-accent)] font-medium text-sm hover:text-[var(--color-accent)] transition-colors truncate max-w-[200px]" to={`/browser/detail/${profile.profileId}`}>
               {profile.profileName}
             </Link>
@@ -673,6 +675,7 @@ export function BrowserProfilesPanel({
       width: 320,
       render: (value, record) => (
         <div className="flex min-w-[260px] items-center gap-2 whitespace-nowrap">
+          <InstanceAvatar name={record.profileName} icon={record.icon} color={record.color} size="sm" />
           <Link className="block min-w-0 truncate text-[var(--color-accent)] text-sm font-medium hover:underline" to={`/browser/detail/${record.profileId}`} title={String(value || '')}>
             {value}
           </Link>

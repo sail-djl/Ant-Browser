@@ -9,6 +9,25 @@ import (
 	"time"
 )
 
+func TestProfileWindowMarkerTargetHasCustomIcon(t *testing.T) {
+	cases := []struct {
+		iconKey  string
+		color    string
+		expected bool
+	}{
+		{iconKey: "globe", color: "", expected: true},
+		{iconKey: "", color: "#ef4444", expected: true},
+		{iconKey: " rocket ", color: " #3b82f6 ", expected: true},
+		{iconKey: "", color: "", expected: false},
+	}
+	for _, item := range cases {
+		target := profileWindowMarkerTarget{iconKey: item.iconKey, color: item.color}
+		if got := target.hasCustomIcon(); got != item.expected {
+			t.Fatalf("hasCustomIcon(%q, %q) = %v, want %v", item.iconKey, item.color, got, item.expected)
+		}
+	}
+}
+
 func TestProfileWindowMarkerTaskbarOverlayReappliesAfterInterval(t *testing.T) {
 	state := &profileWindowMarkerWindowState{
 		taskbarOverlayIconApplied:   true,

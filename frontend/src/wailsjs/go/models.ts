@@ -2126,6 +2126,8 @@ export namespace browser {
 	export class Profile {
 	    profileId: string;
 	    profileName: string;
+	    icon: string;
+	    color: string;
 	    userDataDir: string;
 	    coreId: string;
 	    restoreLastSession: string;
@@ -2167,6 +2169,8 @@ export namespace browser {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.profileId = source["profileId"];
 	        this.profileName = source["profileName"];
+	        this.icon = source["icon"];
+	        this.color = source["color"];
 	        this.userDataDir = source["userDataDir"];
 	        this.coreId = source["coreId"];
 	        this.restoreLastSession = source["restoreLastSession"];
@@ -2235,6 +2239,8 @@ export namespace browser {
 	}
 	export class ProfileInput {
 	    profileName: string;
+	    icon: string;
+	    color: string;
 	    userDataDir: string;
 	    coreId: string;
 	    restoreLastSession: string;
@@ -2256,6 +2262,8 @@ export namespace browser {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.profileName = source["profileName"];
+	        this.icon = source["icon"];
+	        this.color = source["color"];
 	        this.userDataDir = source["userDataDir"];
 	        this.coreId = source["coreId"];
 	        this.restoreLastSession = source["restoreLastSession"];
