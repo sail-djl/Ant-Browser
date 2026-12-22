@@ -515,7 +515,7 @@ function BrowserProfileCard({
               {profile.profileName}
             </Link>
             {profile.tags && profile.tags.length > 0 && (
-              <div className="flex gap-1 ml-1">
+              <div className="flex flex-wrap gap-1 ml-1">
                 {profile.tags.map(tag => <Badge variant="default" key={tag}>{tag}</Badge>)}
               </div>
             )}
@@ -674,17 +674,18 @@ export function BrowserProfilesPanel({
       title: '实例名称',
       width: 320,
       render: (value, record) => (
-        <div className="flex min-w-[260px] items-center gap-2 whitespace-nowrap">
+        <div className="flex min-w-[260px] items-start gap-2">
           <InstanceAvatar name={record.profileName} icon={record.icon} color={record.color} size="sm" />
-          <Link className="block min-w-0 truncate text-[var(--color-accent)] text-sm font-medium hover:underline" to={`/browser/detail/${record.profileId}`} title={String(value || '')}>
-            {value}
-          </Link>
-          {record.tags && record.tags.length > 0 && (
-            <div className="flex shrink-0 gap-1 overflow-hidden">
-              {record.tags.slice(0, 2).map(tag => <Badge variant="default" key={tag}>{tag}</Badge>)}
-              {record.tags.length > 2 && <Badge variant="default">+{record.tags.length - 2}</Badge>}
-            </div>
-          )}
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <Link className="block min-w-0 truncate text-[var(--color-accent)] text-sm font-medium hover:underline" to={`/browser/detail/${record.profileId}`} title={String(value || '')}>
+              {value}
+            </Link>
+            {record.tags && record.tags.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {record.tags.map(tag => <Badge variant="default" key={tag}>{tag}</Badge>)}
+              </div>
+            )}
+          </div>
         </div>
       ),
     },
