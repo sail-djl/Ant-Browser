@@ -310,6 +310,9 @@ func (a *App) prepareBrowserLaunchContext(input browserStartInput, profile *Brow
 	if err := writeBrowserLanguagePreferences(userDataDir, fingerprintLaunchArgs); err != nil {
 		log.Error("浏览器语言偏好写入失败", logger.F("profile_id", input.ProfileID), logger.F("error", err.Error()))
 	}
+	if err := ensureBrowserPasswordSavePreference(userDataDir); err != nil {
+		log.Error("浏览器密码保存偏好写入失败", logger.F("profile_id", input.ProfileID), logger.F("error", err.Error()))
+	}
 
 	if detection, ok := detectBrowserRuntimeByActivePort(userDataDir); ok && detection.DebugReady {
 		if input.RejectExistingRuntime {
